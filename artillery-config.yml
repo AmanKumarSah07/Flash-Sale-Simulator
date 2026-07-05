@@ -1,0 +1,79 @@
+config:
+  target: "http://localhost:3000"
+  http:
+    timeout: 10
+    pool: 100
+  phases:
+    # Phase 1: Ramp-up (0–10s) — 0 to 500 virtual users
+    - name: "Ramp Up"
+      duration: 10
+      arrivalRate: 0
+      rampTo: 500
+
+    # Phase 2: Sustained load (10–50s) — 1000 virtual users
+    - name: "Sustained Load"
+      duration: 40
+      arrivalRate: 1000
+
+    # Phase 3: Ramp-down (50–60s) — 1000 to 0 virtual users
+    - name: "Ramp Down"
+      duration: 10
+      arrivalRate: 1000
+      rampTo: 0
+
+  payload:
+    # Inline product IDs will be replaced at runtime via beforeRequest hook
+    path: "artillery-users.csv"
+    fields:
+      - "user_id"
+
+  plugins:
+    expect: {}
+
+  defaults:
+    headers:
+      Content-Type: "application/json"
+      Accept: "application/json"
+
+scenarios:
+  - name: "Flash Sale Purchase Flow"
+    weight: 80
+    flow:
+      - post:
+          url: "/api/sale/purchase"
+          json:
+            product_id: "{{ $randomString() }}"
+            user_id: "user_{{ $randomNumber(1, 50000) }}"
+            quantity: 1
+          capture:
+            - json: "$.request_id"
+              as: "requestId"
+          expect:
+            - statusCode:
+                - 202
+                - 409
+                - 400
+                - 429
+                - 422
+
+  - name: "Check Sale Status"
+    weight: 15
+    flow:
+      - get:
+          url: "/api/sale/status/{{ $randomString() }}"
+          expect:
+            - statusCode:
+                - 200
+                - 404
+
+  - name: "Health Check"
+    weight: 5
+    flow:
+      - get:
+          url: "/api/health"
+          expect:
+            - statusCode: 200
+
+# Target metrics:
+#   p95 response time < 200ms
+#   error rate < 1%

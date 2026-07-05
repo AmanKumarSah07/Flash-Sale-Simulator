@@ -1,0 +1,278 @@
+{
+  "info": {
+    "name": "Flash Sale Simulator",
+    "description": "Complete API collection for the Flash Sale Simulator high-concurrency e-commerce backend. Covers purchase flow, stock status, order lookup, and health check endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "flash-sale-simulator-v1",
+    "version": "1.0.0"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "type": "string",
+      "description": "Set after running 'Get Sale Status' or from seed data"
+    },
+    {
+      "key": "requestId",
+      "value": "",
+      "type": "string",
+      "description": "Set automatically after a successful purchase"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET Health Check",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Verifies that the API, Redis, and PostgreSQL are all healthy."
+          },
+          "response": [
+            {
+              "name": "200 OK — All systems healthy",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": \"ok\",\n  \"redis\": \"connected\",\n  \"postgres\": \"connected\",\n  \"uptime_seconds\": 42\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is ok', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.equal('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sale",
+      "item": [
+        {
+          "name": "GET Sale Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/sale/status/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sale", "status", "{{productId}}"]
+            },
+            "description": "Returns current stock levels and sale window for a product."
+          },
+          "response": [
+            {
+              "name": "200 OK — Sale status",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"product_id\": \"uuid-here\",\n  \"name\": \"Limited Edition Wireless Headphones\",\n  \"available_stock\": 95,\n  \"sold_stock\": 5,\n  \"sale_active\": true,\n  \"sale_ends_at\": \"2025-01-01T12:10:00Z\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 or 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Has sale_active field', () => {",
+                  "    pm.expect(pm.response.json()).to.have.property('sale_active');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Purchase — Success",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/sale/purchase",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sale", "purchase"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{productId}}\",\n  \"user_id\": \"test-user-001\",\n  \"quantity\": 1\n}"
+            },
+            "description": "Queues a purchase order. Returns 202 Accepted with a request_id."
+          },
+          "response": [
+            {
+              "name": "202 Accepted — Order queued",
+              "status": "Accepted",
+              "code": 202,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"request_id\": \"uuid-here\",\n  \"message\": \"Order queued\",\n  \"queued_at\": \"2025-01-01T12:00:00.000Z\"\n}"
+            },
+            {
+              "name": "409 Conflict — Out of stock",
+              "status": "Conflict",
+              "code": 409,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"error\": \"Out of stock\"\n}"
+            },
+            {
+              "name": "400 Bad Request — Sale has ended",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"error\": \"Sale has ended\"\n}"
+            },
+            {
+              "name": "429 Too Many Requests — Rate limited",
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" },
+                { "key": "Retry-After", "value": "55" }
+              ],
+              "body": "{\n  \"error\": \"Rate limit exceeded\",\n  \"message\": \"Maximum 5 purchase requests per 60 seconds\",\n  \"retryAfter\": 55\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Valid response code', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([202, 400, 409, 422, 429]);",
+                  "});",
+                  "if (pm.response.code === 202) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Has request_id', () => pm.expect(body).to.have.property('request_id'));",
+                  "  pm.collectionVariables.set('requestId', body.request_id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Purchase — Missing Fields (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/sale/purchase",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sale", "purchase"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}"
+            },
+            "description": "Tests validation — both product_id and user_id are missing."
+          },
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "body": "{\n  \"error\": \"Invalid request\",\n  \"details\": [\n    { \"field\": \"product_id\", \"message\": \"product_id is required and must be a non-empty string\" },\n    { \"field\": \"user_id\", \"message\": \"user_id is required and must be a non-empty string\" }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Has validation details', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('details');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "GET Order by Request ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{requestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "{{requestId}}"]
+            },
+            "description": "Polls the status of a queued purchase. Use request_id from a successful POST /api/sale/purchase."
+          },
+          "response": [
+            {
+              "name": "200 OK — Order confirmed",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"request_id\": \"uuid-here\",\n  \"status\": \"confirmed\",\n  \"order_id\": \"uuid-here\",\n  \"product_id\": \"uuid-here\",\n  \"user_id\": \"test-user-001\",\n  \"purchase_time\": \"2025-01-01T12:00:01.000Z\"\n}"
+            },
+            {
+              "name": "200 OK — Order processing",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"request_id\": \"uuid-here\",\n  \"status\": \"processing\",\n  \"order_id\": null,\n  \"product_id\": \"uuid-here\",\n  \"user_id\": \"test-user-001\",\n  \"purchase_time\": null\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{\n  \"error\": \"Order not found\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 or 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Has status field', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(['confirmed', 'processing', 'failed']).to.include(body.status);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

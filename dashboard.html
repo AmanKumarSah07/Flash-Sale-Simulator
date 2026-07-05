@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚡ Flash Sale Simulator — Live Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #1e1e2e;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .header h1 {
+    font-size: 2.4rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #7c3aed, #06b6d4);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -1px;
+  }
+
+  .header p { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+
+  /* Health Bar */
+  .health-bar {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  .health-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: all 0.3s;
+  }
+
+  .health-pill .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+
+  .health-pill.ok .dot { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  .health-pill.error .dot { background: var(--red); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+  }
+
+  /* Main Grid */
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    transition: border-color 0.3s;
+  }
+  .card:hover { border-color: #2e2e4e; }
+
+  .card-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* Product Cards */
+  .product-name { font-size: 0.95rem; font-weight: 700; margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .stock-bar-wrap { background: #1a1a2e; border-radius: 8px; height: 8px; margin: 10px 0 6px; overflow: hidden; }
+  .stock-bar {
+    height: 100%;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #10b981, #06b6d4);
+    transition: width 0.5s ease;
+  }
+
+  .stock-numbers { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); }
+  .stock-big { font-size: 2rem; font-weight: 800; color: var(--green); line-height: 1; }
+  .stock-label { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+  .sale-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .sale-badge.active { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+  .sale-badge.ended { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+
+  /* Buy buttons */
+  .buy-btn {
+    width: 100%;
+    margin-top: 14px;
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .buy-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,58,237,0.4); }
+  .buy-btn:active { transform: translateY(0); }
+  .buy-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Purchase panel */
+  .purchase-panel { grid-column: span 2; }
+
+  .user-row { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+
+  .label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+
+  input, select {
+    background: #1a1a2e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 9px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input { width: 160px; }
+  select { min-width: 220px; }
+
+  .blast-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+  .blast-btn {
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 1px solid;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .blast-btn.purple { background: rgba(124,58,237,0.15); border-color: var(--accent); color: #a78bfa; }
+  .blast-btn.purple:hover { background: rgba(124,58,237,0.3); }
+  .blast-btn.red { background: rgba(239,68,68,0.1); border-color: var(--red); color: #fca5a5; }
+  .blast-btn.red:hover { background: rgba(239,68,68,0.2); }
+  .blast-btn.yellow { background: rgba(245,158,11,0.1); border-color: var(--yellow); color: #fcd34d; }
+  .blast-btn.yellow:hover { background: rgba(245,158,11,0.2); }
+
+  /* Log */
+  .log-panel { height: 280px; overflow-y: auto; }
+  .log-entry {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    padding: 5px 8px;
+    border-radius: 6px;
+    margin-bottom: 4px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; } }
+
+  .log-entry.success { background: rgba(16,185,129,0.08); border-left: 2px solid var(--green); }
+  .log-entry.error { background: rgba(239,68,68,0.08); border-left: 2px solid var(--red); }
+  .log-entry.warning { background: rgba(245,158,11,0.08); border-left: 2px solid var(--yellow); }
+  .log-entry.info { background: rgba(99,102,241,0.08); border-left: 2px solid #818cf8; }
+
+  .log-time { color: var(--muted); white-space: nowrap; }
+  .log-msg { flex: 1; line-height: 1.4; }
+
+  /* Stats */
+  .stat-big { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+  .stat-label { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+
+  /* Orders table */
+  .orders-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .orders-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .orders-table td { padding: 7px 8px; border-bottom: 1px solid rgba(30,30,46,0.5); font-family: 'JetBrains Mono', monospace; }
+
+  .status-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; }
+  .status-badge.confirmed { background: rgba(16,185,129,0.15); color: var(--green); }
+  .status-badge.processing { background: rgba(245,158,11,0.15); color: var(--yellow); }
+  .status-badge.failed { background: rgba(239,68,68,0.15); color: var(--red); }
+
+  .counter { display: flex; gap: 20px; }
+
+  .timer { font-size: 1rem; font-weight: 700; color: var(--yellow); font-family: 'JetBrains Mono', monospace; }
+
+  .empty-log { color: var(--muted); font-size: 0.8rem; text-align: center; padding: 40px; }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .purchase-panel { grid-column: span 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⚡ Flash Sale Simulator</h1>
+  <p>Live dashboard — watch purchases flow through Redis queue into PostgreSQL in real time</p>
+</div>
+
+<!-- Health Bar -->
+<div class="health-bar">
+  <div class="health-pill" id="pill-api"><div class="dot"></div> API Server</div>
+  <div class="health-pill" id="pill-redis"><div class="dot"></div> Redis</div>
+  <div class="health-pill" id="pill-postgres"><div class="dot"></div> PostgreSQL</div>
+  <div class="health-pill" id="pill-uptime"><div class="dot ok"></div> Uptime: <span id="uptime">—</span></div>
+</div>
+
+<!-- Stats Row -->
+<div class="stats-row">
+  <div class="card">
+    <div class="card-title">Total Purchases Sent</div>
+    <div class="stat-big" id="stat-sent">0</div>
+    <div class="stat-label">requests this session</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Confirmed Orders</div>
+    <div class="stat-big" style="color: var(--green)" id="stat-confirmed">0</div>
+    <div class="stat-label">written to PostgreSQL</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Rejected (Out of Stock)</div>
+    <div class="stat-big" style="color: var(--red)" id="stat-rejected">0</div>
+    <div class="stat-label">fast-rejected by Redis</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Rate Limited</div>
+    <div class="stat-big" style="color: var(--yellow)" id="stat-ratelimit">0</div>
+    <div class="stat-label">HTTP 429 responses</div>
+  </div>
+</div>
+
+<!-- Products -->
+<div class="grid" id="products-grid">
+  <div class="card"><div class="card-title">Loading products…</div></div>
+</div>
+
+<!-- Purchase Panel + Log -->
+<div class="grid2">
+  <div class="card purchase-panel">
+    <div class="card-title">🛒 Make a Purchase</div>
+    <div class="user-row">
+      <div>
+        <div class="label">Your User ID</div>
+        <input type="text" id="user-id" value="alice" placeholder="user id">
+      </div>
+      <div>
+        <div class="label">Product</div>
+        <select id="product-select"></select>
+      </div>
+      <button class="buy-btn" style="width:auto;padding:9px 22px;margin-top:18px" id="single-buy-btn" onclick="singlePurchase()">Buy Now</button>
+    </div>
+
+    <div style="border-top: 1px solid var(--border); margin: 14px 0;"></div>
+
+    <div class="card-title">⚡ Stress Test — Simulate Many Users</div>
+    <div class="blast-row">
+      <button class="blast-btn purple" onclick="blast(10)">🔥 10 concurrent</button>
+      <button class="blast-btn purple" onclick="blast(50)">🔥 50 concurrent</button>
+      <button class="blast-btn red" onclick="blast(100)">💥 100 concurrent</button>
+      <button class="blast-btn yellow" onclick="blast(200)">⚠️ 200 concurrent</button>
+    </div>
+    <p style="font-size:0.72rem;color:var(--muted);margin-top:10px">Concurrent = all requests fire at the same millisecond. Watch Redis stock drop and rejections appear.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      📋 Live Event Log
+      <button onclick="clearLog()" style="background:none;border:1px solid var(--border);color:var(--muted);padding:2px 10px;border-radius:6px;cursor:pointer;font-size:0.72rem">Clear</button>
+    </div>
+    <div class="log-panel" id="log-panel">
+      <div class="empty-log">Waiting for activity…</div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Orders -->
+<div class="card">
+  <div class="card-title">📦 Recent Confirmed Orders (polled from API)</div>
+  <div style="overflow-x:auto">
+    <table class="orders-table">
+      <thead>
+        <tr>
+          <th>Request ID</th>
+          <th>Order ID</th>
+          <th>Product</th>
+          <th>User</th>
+          <th>Status</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody id="orders-tbody">
+        <tr><td colspan="6" style="color:var(--muted);padding:20px;text-align:center">No orders yet — make a purchase above</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3000';
+const PRODUCTS = {};
+let stats = { sent: 0, confirmed: 0, rejected: 0, ratelimit: 0 };
+let recentOrders = [];
+let logEntries = [];
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+
+function now() {
+  return new Date().toLocaleTimeString('en-GB', { hour12: false });
+}
+
+function shortId(id) {
+  return id ? id.substring(0, 8) + '…' : '—';
+}
+
+function addLog(msg, type = 'info') {
+  const panel = document.getElementById('log-panel');
+  if (panel.querySelector('.empty-log')) panel.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = `log-entry ${type}`;
+  el.innerHTML = `<span class="log-time">${now()}</span><span class="log-msg">${msg}</span>`;
+  panel.prepend(el);
+  // Keep max 80 entries
+  while (panel.children.length > 80) panel.removeChild(panel.lastChild);
+}
+
+function clearLog() {
+  document.getElementById('log-panel').innerHTML = '<div class="empty-log">Log cleared</div>';
+}
+
+function updateStats() {
+  document.getElementById('stat-sent').textContent = stats.sent;
+  document.getElementById('stat-confirmed').textContent = stats.confirmed;
+  document.getElementById('stat-rejected').textContent = stats.rejected;
+  document.getElementById('stat-ratelimit').textContent = stats.ratelimit;
+}
+
+// ── Health Check ──────────────────────────────────────────────────────────
+
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/api/health`);
+    const d = await r.json();
+    setPill('pill-api', d.status === 'ok', 'API Server');
+    setPill('pill-redis', d.redis === 'connected', 'Redis');
+    setPill('pill-postgres', d.postgres === 'connected', 'PostgreSQL');
+    const u = d.uptime_seconds;
+    const h = Math.floor(u / 3600), m = Math.floor((u % 3600) / 60), s = u % 60;
+    document.getElementById('uptime').textContent =
+      `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  } catch {
+    setPill('pill-api', false, 'API Server');
+  }
+}
+
+function setPill(id, ok, label) {
+  const el = document.getElementById(id);
+  el.className = `health-pill ${ok ? 'ok' : 'error'}`;
+  el.innerHTML = `<div class="dot"></div> ${label}`;
+}
+
+// ── Products ──────────────────────────────────────────────────────────────
+
+async function loadProducts() {
+  const grid = document.getElementById('products-grid');
+  const sel = document.getElementById('product-select');
+
+  // We'll fetch status for each known product. First time: discover them.
+  // Since we don't have a /api/products endpoint, we'll pre-populate from
+  // the IDs we got from seed, then poll status.
+  const knownIds = [
+    'fe5fb92f-2ca2-4734-81ec-be3fbd5f455f',
+    'f0d08505-87dc-495c-9331-ffa29cfb94d9',
+    'e6939045-6040-4259-90bd-22acfc35b643'
+  ];
+
+  grid.innerHTML = '';
+  sel.innerHTML = '';
+
+  for (const id of knownIds) {
+    try {
+      const r = await fetch(`${API}/api/sale/status/${id}`);
+      if (!r.ok) continue;
+      const p = await r.json();
+      PRODUCTS[id] = p;
+
+      // Product card
+      const pct = Math.max(0, (p.available_stock / 100) * 100);
+      const active = p.sale_active;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.id = `product-${id}`;
+      card.innerHTML = `
+        <span class="sale-badge ${active ? 'active' : 'ended'}">${active ? '● LIVE SALE' : '● ENDED'}</span>
+        <div class="product-name" title="${p.name}">${p.name}</div>
+        <div class="stock-big" id="avail-${id}">${p.available_stock}</div>
+        <div class="stock-label">units available</div>
+        <div class="stock-bar-wrap"><div class="stock-bar" id="bar-${id}" style="width:${pct}%"></div></div>
+        <div class="stock-numbers">
+          <span>0 left</span>
+          <span id="sold-${id}">${p.sold_stock} sold</span>
+          <span>100 total</span>
+        </div>
+        <button class="buy-btn" onclick="singlePurchaseProduct('${id}')" ${!active ? 'disabled' : ''}>
+          ${active ? '⚡ Buy Now' : 'Sale Ended'}
+        </button>
+      `;
+      grid.appendChild(card);
+
+      // Select option
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = p.name;
+      sel.appendChild(opt);
+    } catch(e) {
+      console.warn('Product load error', id, e);
+    }
+  }
+}
+
+async function refreshProducts() {
+  for (const id of Object.keys(PRODUCTS)) {
+    try {
+      const r = await fetch(`${API}/api/sale/status/${id}`);
+      if (!r.ok) continue;
+      const p = await r.json();
+      PRODUCTS[id] = p;
+      const pct = Math.max(0, (p.available_stock / 100) * 100);
+      const availEl = document.getElementById(`avail-${id}`);
+      const barEl = document.getElementById(`bar-${id}`);
+      const soldEl = document.getElementById(`sold-${id}`);
+      if (availEl) availEl.textContent = p.available_stock;
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (soldEl) soldEl.textContent = `${p.sold_stock} sold`;
+    } catch {}
+  }
+}
+
+// ── Purchase ──────────────────────────────────────────────────────────────
+
+async function doPurchase(productId, userId) {
+  stats.sent++;
+  updateStats();
+
+  try {
+    const r = await fetch(`${API}/api/sale/purchase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_id: productId, user_id: userId, quantity: 1 })
+    });
+    const d = await r.json();
+
+    if (r.status === 202) {
+      addLog(`✅ <b>${userId}</b> queued → request <code>${shortId(d.request_id)}</code>`, 'success');
+      // Poll for confirmation
+      pollOrder(d.request_id, productId, userId);
+    } else if (r.status === 409) {
+      stats.rejected++;
+      addLog(`❌ <b>${userId}</b> → OUT OF STOCK (Redis rejected instantly)`, 'error');
+    } else if (r.status === 429) {
+      stats.ratelimit++;
+      addLog(`⛔ <b>${userId}</b> → RATE LIMITED (>5 per minute)`, 'warning');
+    } else if (r.status === 400) {
+      addLog(`⏰ <b>${userId}</b> → SALE ENDED`, 'warning');
+    } else if (r.status === 422) {
+      addLog(`⚠️ Validation error: ${d.details?.map(x=>x.message).join(', ')}`, 'warning');
+    }
+  } catch(e) {
+    addLog(`🔴 Network error: ${e.message}`, 'error');
+  }
+
+  updateStats();
+}
+
+async function pollOrder(requestId, productId, userId, attempts = 0) {
+  if (attempts > 20) return; // give up after ~4s
+  await new Promise(r => setTimeout(r, 200));
+  try {
+    const r = await fetch(`${API}/api/orders/${requestId}`);
+    const d = await r.json();
+    if (d.status === 'confirmed') {
+      stats.confirmed++;
+      updateStats();
+      addLog(`🎉 ORDER CONFIRMED → order_id <code>${shortId(d.order_id)}</code> for <b>${userId}</b>`, 'success');
+      addToOrdersTable(d, productId, userId);
+      refreshProducts();
+    } else if (d.status === 'processing') {
+      pollOrder(requestId, productId, userId, attempts + 1);
+    } else {
+      addLog(`⚠️ Order <code>${shortId(requestId)}</code> → status: ${d.status}`, 'warning');
+    }
+  } catch {}
+}
+
+function addToOrdersTable(order, productId, userId) {
+  const tbody = document.getElementById('orders-tbody');
+  // Remove empty row
+  if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+
+  const productName = PRODUCTS[productId]?.name || productId;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${shortId(order.request_id)}</td>
+    <td>${shortId(order.order_id)}</td>
+    <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${productName}</td>
+    <td><b>${order.user_id}</b></td>
+    <td><span class="status-badge ${order.status}">${order.status}</span></td>
+    <td>${new Date(order.purchase_time).toLocaleTimeString()}</td>
+  `;
+  tbody.prepend(tr);
+  // Keep max 20 rows
+  while (tbody.children.length > 20) tbody.removeChild(tbody.lastChild);
+}
+
+function singlePurchase() {
+  const userId = document.getElementById('user-id').value || 'user-001';
+  const productId = document.getElementById('product-select').value;
+  if (!productId) return;
+  doPurchase(productId, userId);
+}
+
+function singlePurchaseProduct(productId) {
+  const userId = document.getElementById('user-id').value || 'user-001';
+  doPurchase(productId, userId);
+}
+
+function blast(count) {
+  const productIds = Object.keys(PRODUCTS);
+  if (productIds.length === 0) return addLog('Products not loaded yet', 'warning');
+
+  addLog(`🚀 Firing ${count} concurrent requests simultaneously...`, 'info');
+
+  const promises = [];
+  for (let i = 0; i < count; i++) {
+    const userId = `stress-user-${Math.floor(Math.random() * 9999)}`;
+    const productId = productIds[i % productIds.length];
+    promises.push(doPurchase(productId, userId));
+  }
+  Promise.all(promises).then(() => {
+    addLog(`📊 Burst of ${count} complete. Check stats above.`, 'info');
+    refreshProducts();
+  });
+}
+
+// ── Init & Polling ─────────────────────────────────────────────────────────
+
+async function init() {
+  addLog('Dashboard started — connecting to API...', 'info');
+  await checkHealth();
+  await loadProducts();
+  addLog('✅ Connected! Products loaded. Ready to simulate.', 'success');
+}
+
+init();
+setInterval(checkHealth, 5000);
+setInterval(refreshProducts, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: flashsale_test
+          POSTGRES_USER: flashsale_ci
+          POSTGRES_PASSWORD: flashsale_ci_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flashsale_ci -d flashsale_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: flashsale_test
+      POSTGRES_USER: flashsale_ci
+      POSTGRES_PASSWORD: flashsale_ci_secret
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      RECONCILE_INTERVAL_MS: 999999
+      RATE_LIMIT_MAX: 5
+      RATE_LIMIT_WINDOW_SECONDS: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply database schema
+        run: |
+          PGPASSWORD=flashsale_ci_secret psql \
+            -h localhost \
+            -U flashsale_ci \
+            -d flashsale_test \
+            -f sql/schema.sql
+
+      - name: Run ESLint
+        run: npx eslint src/
+
+      - name: Run Jest tests
+        run: npm test -- --ci --coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+
+  docker-validate:
+    name: Validate Docker Compose Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Docker Compose
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y docker-compose
+
+      - name: Validate docker-compose.yml syntax
+        run: |
+          docker-compose config --quiet
+        env:
+          POSTGRES_DB: flashsale
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+          PORT: 3000
