@@ -91,14 +91,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Docker Compose
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y docker-compose
-
       - name: Validate docker-compose.yml syntax
         run: |
-          docker-compose config --quiet
+          docker compose config --quiet
         env:
           POSTGRES_DB: flashsale
           POSTGRES_USER: ci_user
