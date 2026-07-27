@@ -180,6 +180,8 @@ Results open as `load-test-report.html`.
 
 ## Running Tests
 
+> 📋 **Full step-by-step testing guide (including Docker + API verification):** [TESTING.md](./TESTING.md)
+
 ```bash
 # All unit tests with coverage
 npm test
